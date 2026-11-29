@@ -2,6 +2,7 @@
 // Flow: title → airport terminal → flight → crash on the beach → climb → summit beacon.
 import * as THREE from '../../vendor/three.module.js';
 import { RoundedBoxGeometry } from '../../vendor/addons/RoundedBoxGeometry.js';
+import { handGeometry, handReady, prebuildHands } from './handmesh.js';
 import { Terrain, BANDS, bandAt, zoneName, makeRng, R, HALF, COAST, setVariant } from './terrain.js';
 import { Sfx } from './audio.js';
 import { HNet } from './net.js';
@@ -2425,39 +2426,20 @@ const fpHands = (() => {
   const skin = new THREE.MeshToonMaterial({ color: 0xe8b997, gradientMap: toonRamp });
   const sleeve = new THREE.MeshToonMaterial({ color: 0xe0453a, gradientMap: toonRamp });
   const cuffM = new THREE.MeshToonMaterial({ color: 0xf2ece0, gradientMap: toonRamp });
-  const fingerGeo = new THREE.CapsuleGeometry(0.035, 0.08, 10, 18);
+  // The few curl levels the hands use, built up front (each is one smooth sculpted mesh, see handmesh.js).
+  prebuildHands([0, 0.4, 1.2]);
   const hands = [-1, 1].map((sx) => {
     const h = new THREE.Group();
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(0.1, 28, 20), skin);
-    palm.scale.set(0.95, 0.92, 0.5);
-    h.add(palm);
-    const fingers = [];
-    for (let i = 0; i < 4; i++) {
-      // Each finger hangs off a knuckle pivot so it can curl around a hold.
-      const k = new THREE.Group();
-      k.position.set((i - 1.5) * 0.037 * sx, 0.06, 0);
-      const f = new THREE.Mesh(fingerGeo, skin);
-      // Fingers touch each other (no gaps); index and middle are a touch longer than the pinky.
-      f.scale.y = [0.95, 1.05, 1.0, 0.82][i];
-      f.position.y = 0.055;
-      k.add(f);
-      h.add(k);
-      fingers.push(k);
-    }
-    const thumbK = new THREE.Group();
-    thumbK.position.set(-sx * 0.08, -0.01, -0.012);
-    thumbK.rotation.z = sx * 0.75;
-    thumbK.rotation.x = -0.15;
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.038, 0.05, 10, 18), skin);
-    thumb.position.y = 0.045;
-    thumbK.add(thumb);
+    const hand = new THREE.Mesh(handGeometry(0.6), skin);
+    hand.scale.set(1.55 * sx, 1.55, 1.55); // built as a right hand; mirrored for the left
+    h.add(hand);
     const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 14), cuffM);
     cuff.position.y = -0.12;
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.13, 1.4, 14), sleeve);
     arm.position.y = -0.85;
-    h.add(thumbK, cuff, arm);
-    h.userData.fingers = fingers;
-    h.userData.spread = (a) => fingers.forEach((k, i) => { k.rotation.z = (i - 1.5) * a * -sx; });
+    h.add(cuff, arm);
+    h.userData.hand = hand;
+    h.userData.spread = () => {};
     g.add(h);
     return h;
   });
@@ -2465,7 +2447,8 @@ const fpHands = (() => {
   g.userData = { hands, skin, sleeve, t: 0 };
   return g;
 })();
-const curlHand = (h, c) => { for (const k of h.userData.fingers) k.rotation.x = -c; };
+// Curl the fingers toward the palm (0 = flat open hand, 1.2 = closed around something held).
+const curlHand = (h, c) => { if (!handReady(Math.abs(c))) return; const g = handGeometry(Math.abs(c)); if (h.userData.hand.geometry !== g) h.userData.hand.geometry = g; };
 camera.add(fpHands);
 scene.add(camera);
 function updateFpHands(dt, show) {
@@ -2486,8 +2469,8 @@ function updateFpHands(dt, show) {
     Rh.position.set(0.38 + dn * 0.03, -0.04 + dn * 0.2, -0.7);
     L.rotation.set(0.05, 0, 0.3 + up * 0.1);
     Rh.rotation.set(0.05, 0, -0.3 - dn * 0.1);
-    curlHand(L, s > 0.2 ? 0 : -0.15);
-    curlHand(Rh, s < -0.2 ? 0 : -0.15);
+    curlHand(L, s > 0.2 ? 0 : 0.4);
+    curlHand(Rh, s < -0.2 ? 0 : 0.4);
     for (const h of U.hands) h.userData.spread(0.02);
   } else {
     // Low at your sides, swinging gently as you walk.
@@ -2497,8 +2480,8 @@ function updateFpHands(dt, show) {
     L.rotation.set(-1.0, 0, -0.25);
     Rh.rotation.set(-1.0, 0, 0.25);
     for (const h of U.hands) h.userData.spread(0);
-    curlHand(L, 0.55);
-    curlHand(Rh, heldOther ? 1.3 : 0.55);
+    curlHand(L, 0.6);
+    curlHand(Rh, heldOther ? 1.2 : 0.6);
   }
 }
 function updateFirstPerson() {
