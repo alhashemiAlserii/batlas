@@ -2431,7 +2431,7 @@ const fpHands = (() => {
   const hands = [-1, 1].map((sx) => {
     const h = new THREE.Group();
     const hand = new THREE.Mesh(handGeometry(0.6), skin);
-    hand.scale.set(1.3 * sx, 1.3, 1.3); // built as a right hand; mirrored for the left
+    hand.scale.set(1.55 * sx, 1.55, 1.55); // built as a right hand; mirrored for the left
     h.add(hand);
     const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.07, 14), cuffM);
     cuff.position.y = -0.12;
